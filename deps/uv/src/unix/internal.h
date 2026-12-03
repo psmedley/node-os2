@@ -65,6 +65,13 @@
 #if defined(__OS2__)
 # include "os2-syscalls.h"
 # include <libcx/net.h>
+# include <io.h>  /* setmode() */
+/* kLIBC opens files in text mode by default (CR LF <-> LF translation, Ctrl-Z
+ * as end of file), which corrupts binary data; open everything in binary
+ * mode, as other platforms do. */
+# define UV__O_BINARY O_BINARY
+#else
+# define UV__O_BINARY 0
 #endif /* __OS2__ */
 
 #if defined(__sun)

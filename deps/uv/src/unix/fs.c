@@ -369,6 +369,10 @@ static int uv__fs_mkstemp(uv_fs_t* req) {
     uv_rwlock_rdlock(&req->loop->cloexec_lock);
 
   r = mkstemp(path);
+#ifdef __OS2__
+  if (r >= 0)
+    setmode(r, O_BINARY);  /* kLIBC opens in text mode by default. */
+#endif
 
   /* In case of failure `uv__cloexec` will leave error in `errno`,
    * so it is enough to just set `r` to `-1`.
@@ -392,14 +396,14 @@ clobber:
 
 static ssize_t uv__fs_open(uv_fs_t* req) {
 #ifdef O_CLOEXEC
-  return open(req->path, req->flags | O_CLOEXEC, req->mode);
+  return open(req->path, req->flags | O_CLOEXEC | UV__O_BINARY, req->mode);
 #else  /* O_CLOEXEC */
   int r;
 
   if (req->cb != NULL)
     uv_rwlock_rdlock(&req->loop->cloexec_lock);
 
-  r = open(req->path, req->flags, req->mode);
+  r = open(req->path, req->flags | UV__O_BINARY, req->mode);
 
   /* In case of failure `uv__cloexec` will leave error in `errno`,
    * so it is enough to just set `r` to `-1`.

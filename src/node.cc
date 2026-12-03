@@ -101,6 +101,9 @@
 // ========== global C headers ==========
 
 #include <fcntl.h>  // _O_RDWR
+#ifdef __OS2__
+#include <io.h>  // setmode()
+#endif
 #include <sys/types.h>
 
 #if defined(NODE_HAVE_I18N_SUPPORT)
@@ -603,6 +606,14 @@ static void PlatformInit(ProcessInitializationFlags::Flags flags) {
         s.flags = fcntl(fd, F_GETFL);
       } while (s.flags == -1 && errno == EINTR);  // NOLINT
       CHECK_NE(s.flags, -1);
+
+#ifdef __OS2__
+      // kLIBC opens stdio in text mode (LF <-> CR LF translation, Ctrl-Z as
+      // end of file), which corrupts binary data written to or read from
+      // pipes and files. Use binary mode, as on other platforms, except on
+      // a terminal, where the OS/2 console needs CR LF line endings.
+      if (uv_guess_handle(fd) != UV_TTY) setmode(fd, O_BINARY);
+#endif
 
       if (uv_guess_handle(fd) != UV_TTY) continue;
 

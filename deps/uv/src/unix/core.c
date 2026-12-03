@@ -1184,7 +1184,7 @@ int uv__open_cloexec(const char* path, int flags) {
 #if defined(O_CLOEXEC)
   int fd;
 
-  fd = open(path, flags | O_CLOEXEC);
+  fd = open(path, flags | O_CLOEXEC | UV__O_BINARY);
   if (fd == -1)
     return UV__ERR(errno);
 
@@ -1193,7 +1193,7 @@ int uv__open_cloexec(const char* path, int flags) {
   int err;
   int fd;
 
-  fd = open(path, flags);
+  fd = open(path, flags | UV__O_BINARY);
   if (fd == -1)
     return UV__ERR(errno);
 
