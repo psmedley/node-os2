@@ -8,7 +8,7 @@
 
 namespace node {
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__OS2__)  // OS/2 uses Windows-style paths
 constexpr bool IsPathSeparator(const char c) noexcept {
   return c == '\\' || c == '/';
 }
@@ -89,7 +89,7 @@ std::string NormalizeString(const std::string_view path,
   return res;
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__OS2__)  // OS/2 uses Windows-style paths
 constexpr bool IsWindowsDriveLetter(const std::string_view path) noexcept {
   return path.size() > 2 && IsWindowsDeviceRoot(path[0]) &&
          (path[1] == ':' && (path[2] == '/' || path[2] == '\\'));
@@ -344,7 +344,7 @@ bool IsAbsoluteFilePath(std::string_view path) {
   if (path.starts_with("file://")) {
     return true;
   }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__OS2__)  // OS/2 uses Windows-style paths
   if (path.size() > 0 && path[0] == '\\') return true;
   if (IsWindowsDriveLetter(path)) return true;
 #endif
@@ -366,7 +366,7 @@ std::string NormalizeFileURLOrPath(Environment* env, std::string_view path) {
     normalized_string = file_path.value();
   }
   normalized_string = NormalizeString(normalized_string, false, "/");
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__OS2__)  // OS/2 uses Windows-style paths
   if (IsWindowsDriveLetter(normalized_string)) {
     normalized_string[0] = ToLower(normalized_string[0]);
   }

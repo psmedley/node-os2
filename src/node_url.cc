@@ -670,7 +670,7 @@ std::optional<std::string> FileURLToPath(Environment* env,
   }
 
   std::string_view pathname = file_url.get_pathname();
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__OS2__)  // OS/2 uses Windows-style paths
   size_t first_percent = std::string::npos;
   size_t pathname_size = pathname.size();
   std::string pathname_escaped_slash;
@@ -736,7 +736,7 @@ std::optional<std::string> FileURLToPath(Environment* env,
   }
 
   return decoded_pathname.substr(1);
-#else   // _WIN32
+#else   // _WIN32 || __OS2__
   std::string_view hostname = file_url.get_hostname();
 
   if (hostname.size() > 0) {
@@ -764,7 +764,7 @@ std::optional<std::string> FileURLToPath(Environment* env,
   }
 
   return ada::unicode::percent_decode(pathname, first_percent);
-#endif  // _WIN32
+#endif  // _WIN32 || __OS2__
 }
 
 }  // namespace url

@@ -21,10 +21,10 @@ std::string PathResolve(Environment* env,
 std::string NormalizeFileURLOrPath(Environment* env, std::string_view path);
 bool IsAbsoluteFilePath(std::string_view path);
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__OS2__)  // OS/2 uses Windows-style paths
 constexpr bool IsWindowsDeviceRoot(const char c) noexcept;
 constexpr bool IsWindowsDriveLetter(const std::string_view path) noexcept;
-#endif  // _WIN32
+#endif  // _WIN32 || __OS2__
 
 void ToNamespacedPath(Environment* env, BufferValue* path);
 void FromNamespacedPath(std::string* path);
