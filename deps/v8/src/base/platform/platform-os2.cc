@@ -196,29 +196,37 @@ void OS::Free(void* address, const size_t size) {
 void OS::Release(void* address, size_t size) {
   DCHECK_EQ(0, reinterpret_cast<uintptr_t>(address) % CommitPageSize());
   DCHECK_EQ(0, size % CommitPageSize());
-  CHECK_EQ(NO_ERROR, DosSetMem(address, size, PAG_DECOMMIT));
+  CHECK(SetPermissions(address, size, MemoryPermission::kNoAccess));
 }
 
 // static
 bool OS::SetPermissions(void* address, size_t size, MemoryPermission access) {
   DCHECK_EQ(0, reinterpret_cast<uintptr_t>(address) % CommitPageSize());
   DCHECK_EQ(0, size % CommitPageSize());
-  ULONG flags = GetProtectionFromMemoryPermission(access);
-  // Query real page flags as OS/2 doesn't let committing committed pages
-  // and decommitting decommitted ones.
-  ULONG realSize = size, realFlags = 0;
-  APIRET arc = DosQueryMem(address, &realSize, &realFlags);
-  if (arc == NO_ERROR) {
-    if (flags == 0) { // kNoAcess
-      if (realFlags & PAG_COMMIT)
-        arc = DosSetMem(address, size, PAG_DECOMMIT);
+  const ULONG flags = GetProtectionFromMemoryPermission(access);
+  // OS/2 doesn't let committing committed pages or decommitting decommitted
+  // ones, and a range can mix both (e.g. Wasm code space freed piecemeal).
+  // DosQueryMem() only describes the run of pages with the same state that
+  // starts at the given address, so handle the range one run at a time.
+  char* addr = static_cast<char*>(address);
+  char* const end = addr + size;
+  while (addr < end) {
+    ULONG run = static_cast<ULONG>(end - addr), state = 0;
+    if (DosQueryMem(addr, &run, &state) != NO_ERROR || run == 0 ||
+        (state & PAG_FREE))
+      return false;
+    if (run > static_cast<ULONG>(end - addr)) run = end - addr;
+    APIRET arc = NO_ERROR;
+    if (flags == 0) {  // kNoAccess
+      if (state & PAG_COMMIT) arc = DosSetMem(addr, run, PAG_DECOMMIT);
     } else {
-      if (!(realFlags & PAG_COMMIT))
-        flags |= PAG_COMMIT;
-      arc = DosSetMem(address, size, flags);
+      arc = DosSetMem(addr, run,
+                      flags | ((state & PAG_COMMIT) ? 0 : PAG_COMMIT));
     }
+    if (arc != NO_ERROR) return false;
+    addr += run;
   }
-  return arc == NO_ERROR;
+  return true;
 }
 
 // static

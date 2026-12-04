@@ -446,7 +446,16 @@ uv_handle_type uv_guess_handle(uv_file file) {
     return UV_FILE;  /* XXX UV_NAMED_PIPE? */
 
   if (S_ISFIFO(s.st_mode))
+#ifdef __OS2__
+    /* LIBCx's poll()/select() only handle sockets: polling a real OS/2 pipe
+     * (e.g. stdin/stdout from protoc, Python's subprocess or ninja) fails and
+     * uv__io_poll() aborts. Treat such pipes as files, which node reads with
+     * blocking reads on the threadpool and writes synchronously. libuv's own
+     * pipes are socketpairs on OS/2 (S_ISSOCK) and stay pollable. */
+    return UV_FILE;
+#else
     return UV_NAMED_PIPE;
+#endif
 
   if (!S_ISSOCK(s.st_mode))
     return UV_UNKNOWN_HANDLE;
