@@ -1173,7 +1173,12 @@
           ],
           # Runs the DLL's static destructors from exit(), as on other
           # platforms, rather than at DLL termination.
-          'sources': [ 'src/node_os2_dllinit.c' ],
+          # node_os2_thread_atexit.cc: runs thread_local destructors before
+          # emutls frees their storage at thread exit.
+          'sources': [
+            'src/node_os2_dllinit.c',
+            'src/node_os2_thread_atexit.cc',
+          ],
         }],
         [ 'node_shared=="true" and OS=="win"', {
           'sources': [
