@@ -214,6 +214,13 @@ class WorkerThreadsTaskRunner {
   class DelayedTaskScheduler;
   std::unique_ptr<DelayedTaskScheduler> delayed_task_scheduler_;
 
+  // Used while the worker threads start. They are members, not locals of the
+  // constructor, because a worker can still be inside the unlock after the
+  // constructor has been woken up: on OS/2 (kLIBC's mutex release yields)
+  // destroying them on return made that unlock fail and abort the process.
+  Mutex platform_workers_mutex_;
+  ConditionVariable platform_workers_ready_;
+
   std::vector<std::unique_ptr<uv_thread_t>> threads_;
   PlatformDebugLogLevel debug_log_level_ = PlatformDebugLogLevel::kNone;
 };

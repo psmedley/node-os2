@@ -99,6 +99,11 @@ class WorkerThreadsTaskRunner::DelayedTaskScheduler {
   explicit DelayedTaskScheduler(TaskQueue<TaskQueueEntry>* tasks)
       : pending_worker_tasks_(tasks) {}
 
+  // ready_ is destroyed here rather than in Start(): the scheduler thread can
+  // still be inside uv_sem_post() when Start()'s uv_sem_wait() returns (on
+  // OS/2, sem_post() posts before releasing its internal mutex).
+  ~DelayedTaskScheduler() { uv_sem_destroy(&ready_); }
+
   std::unique_ptr<uv_thread_t> Start() {
     auto start_thread = [](void* data) {
       uv_thread_setname("DelayedTaskSchedulerWorker");
@@ -108,7 +113,6 @@ class WorkerThreadsTaskRunner::DelayedTaskScheduler {
     uv_sem_init(&ready_, 0);
     CHECK_EQ(0, uv_thread_create(t.get(), start_thread, this));
     uv_sem_wait(&ready_);
-    uv_sem_destroy(&ready_);
     return t;
   }
 
@@ -250,10 +254,7 @@ class WorkerThreadsTaskRunner::DelayedTaskScheduler {
 WorkerThreadsTaskRunner::WorkerThreadsTaskRunner(
     int thread_pool_size, PlatformDebugLogLevel debug_log_level)
     : debug_log_level_(debug_log_level) {
-  Mutex platform_workers_mutex;
-  ConditionVariable platform_workers_ready;
-
-  Mutex::ScopedLock lock(platform_workers_mutex);
+  Mutex::ScopedLock lock(platform_workers_mutex_);
   int pending_platform_workers = thread_pool_size;
 
   delayed_task_scheduler_ = std::make_unique<DelayedTaskScheduler>(
@@ -263,8 +264,8 @@ WorkerThreadsTaskRunner::WorkerThreadsTaskRunner(
   for (int i = 0; i < thread_pool_size; i++) {
     PlatformWorkerData* worker_data =
         new PlatformWorkerData{&pending_worker_tasks_,
-                               &platform_workers_mutex,
-                               &platform_workers_ready,
+                               &platform_workers_mutex_,
+                               &platform_workers_ready_,
                                &pending_platform_workers,
                                i,
                                debug_log_level_};
@@ -279,7 +280,7 @@ WorkerThreadsTaskRunner::WorkerThreadsTaskRunner(
   // Wait for platform workers to initialize before continuing with the
   // bootstrap.
   while (pending_platform_workers > 0) {
-    platform_workers_ready.Wait(lock);
+    platform_workers_ready_.Wait(lock);
   }
 }
 
